@@ -1,0 +1,8 @@
+# Core versions verified on Python 3.14.3, Windows; 2026-12-12.
+numpy==2.4.3
+pandas==3.0.2
+pyarrow==26.0.0
+streamlit==1.68.0
+plotly==6.9.0
+pytest==9.2.0
+ruff==0.17.7
