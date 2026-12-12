@@ -26,6 +26,7 @@ def main() -> None:
                 "age_range": repo.bounds("age"),
                 "overall_range": repo.bounds("overall"),
                 "style_config_present": (args.root / "artifacts/style_config.json").is_file(),
+                "metadata_fills": repo.metadata_fills,
             },
             indent=2,
         )

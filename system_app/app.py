@@ -77,6 +77,10 @@ def profile_card(player: dict, repo: PlayerRepository, *, heading: str) -> None:
             st.metric("OVR", player["overall"])
         st.write(f"**{profile['name']}**")
         st.caption(profile["description"])
+        if "parent_cluster" in profile:
+            st.caption(
+                f"Cụm lối chơi #{player['style_cluster']} · Nhóm cha #{profile['parent_cluster']}"
+            )
         st.caption(
             "Đặc trưng cụm: "
             + " · ".join(ATTRIBUTE_LABELS[feature] for feature in profile["top_attributes"])
@@ -335,6 +339,11 @@ def main() -> None:
         )
     with st.sidebar:
         st.caption(f"{len(repo):,} cầu thủ ngoài sân · {repo.cluster_count} cụm")
+        if repo.metadata_fills.get("team"):
+            st.caption(
+                f"{repo.metadata_fills['team']:,} cầu thủ chưa có thông tin CLB; "
+                "được hiển thị là “Không rõ CLB”."
+            )
         filters, top_n, weight = filter_panel(repo)
     target_id = choose_target(repo)
     profile_card(repo.get_player(target_id), repo, heading="CẦU THỦ MỤC TIÊU")

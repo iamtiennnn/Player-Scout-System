@@ -19,8 +19,10 @@ Schema đầy đủ nằm ở `system_app/schema.py`:
 - `row_idx`: int64, duy nhất, đủ `0..N-1`. Parquet có thể lưu theo thứ tự khác;
   repository sắp lại theo `row_idx` trước khi dùng matrix. Không được tự sắp matrix theo Parquet.
 - `player_id`: chuỗi duy nhất. Không ép sang số khi đọc CSV để tránh mất định danh.
-- `name`, `positions`, `primary_position`, `gender`, `nationality`, `league`, `team`,
-  `photo_url`, `style_label`: chuỗi, không null. `photo_url` được phép rỗng.
+- `name`, `positions`, `primary_position`, `gender`, `nationality`, `league`,
+  `style_label`: chuỗi không rỗng, không null.
+- `team`, `photo_url`: chuỗi; để hỗ trợ dữ liệu EA thực tế, system chấp nhận null/rỗng ở
+  hai cột này và thay trong bộ nhớ bằng `Không rõ CLB` / chuỗi rỗng. Không sửa file gốc.
 - `positions`: token phân cách bằng dấu cách, không có `GK`; `primary_position` phải là một token.
 - `gender`: chính xác `Men's Football` hoặc `Women's Football`.
 - `age`, `overall`, 29 feature, `style_cluster`: số nguyên, không NaN.
@@ -40,6 +42,8 @@ players["team"] = players["team"].fillna("Không rõ CLB")
 players["photo_url"] = players["photo_url"].fillna("")
 ```
 
+Bundle 14.412 cầu thủ nam bàn giao sau đó còn 1.346 dòng thiếu CLB; loader đã xử lý trường
+hợp này trong bộ nhớ và báo số lượng qua `metadata_fills` khi chạy validator.
 Giữ nguyên các dòng thiếu CLB, không drop vì sẽ gây lệch matrix. Nếu lọc dòng nào, hãy tạo lại
 `row_idx`, matrix và profiles từ chính bảng đã lọc. Tuổi lấy từ CSV snapshot; muốn cập nhật tuổi
 thì làm ở preprocessing, xuất lại toàn bộ bundle.
@@ -99,6 +103,9 @@ Giữ schema tài liệu: key chuỗi ID; mỗi profile có `name`, `description
 `top_attributes`. `player_count` phải khớp số dòng của cụm; `top_attributes` là danh sách
 không rỗng các tên trong 29 feature, không lặp. System hiển thị lời giải thích của Team Model,
 không tự đặt nhãn chuyên môn cho mô hình thật.
+Các field bổ sung `parent_cluster`, `top_positions`, `sample_players` được giữ nguyên.
+`parent_cluster`, nếu có, phải là số nguyên không âm; UI hiển thị ID cụm và nhóm cha.
+Lọc “cùng cụm” dùng `style_cluster` cuối cùng, không tự gộp theo `parent_cluster`.
 
 ## Kiểm tra trước khi tích hợp
 
@@ -107,9 +114,17 @@ python -m system_app.validate --root <bundle-root>
 python scripts/benchmark.py --root <bundle-root> --iterations 100
 ```
 
+Nếu nhận file rời, có thể cài bằng `python -m system_app.import_bundle` với các tham số
+`--players`, `--matrix`, `--profiles`, `--root`, và `--config` nếu được bàn giao config.
+Lệnh xác thực toàn bộ bundle trước khi ghi, giữ nguyên byte của ba file và tạo
+`bundle_info.json` chứa checksum. Dùng `--overwrite` khi chủ động cập nhật bundle đã có.
+Nếu đích còn config cũ mà lần bàn giao mới không có config, chọn root mới để tránh trộn cấu hình.
+
 Nạp cả bundle từ cùng một lần train, đặt vào thư mục tạm, kiểm tra rồi chuyển cấu hình app
 `SCOUT_ARTIFACT_ROOT` sang thư mục mới khi app dừng. Không ghi đè từng file giữa lúc app đang chạy.
 Cache dựa trên đường dẫn và mtime_ns/size của các file, không yêu cầu bấm clear thủ công.
+Nếu có `files_sha256` trong manifest, loader kiểm tra đủ ba checksum. Khi đổi artifact,
+cập nhật manifest bằng lệnh import; không chỉ chép đè dữ liệu rồi giữ checksum cũ.
 
 Khi nghiệm thu, dùng chế độ **Dữ liệu mô hình**, xác nhận không còn cảnh báo DEMO.
 Demo có `bundle_info.json` với `kind: demo` và nhãn bắt đầu `DEMO ·` để phân biệt;

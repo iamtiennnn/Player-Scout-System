@@ -7,8 +7,11 @@ __pycache__/
 htmlcov/
 data/*
 !data/.gitkeep
+!data/players_clustered.parquet
+!data/style_matrix.npy
 artifacts/*
 !artifacts/.gitkeep
+!artifacts/cluster_profiles.json
 .demo/
 reports/
 *.log

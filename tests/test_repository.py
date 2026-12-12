@@ -1,6 +1,8 @@
+import hashlib
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from system_app.repository import (
@@ -47,7 +49,7 @@ def test_missing_artifact_actionable(tmp_path):
         "skill_range",
         "negative_cluster",
         "cluster_distance",
-        "null_team",
+        "null_nationality",
         "invalid_gender",
         "blank_name",
         "bad_position",
@@ -76,8 +78,8 @@ def test_invalid_player_contract_rejected(repository, case):
         frame.loc[0, "style_cluster"] = -1
     elif case == "cluster_distance":
         frame.loc[0, "cluster_distance"] = float("inf")
-    elif case == "null_team":
-        frame.loc[0, "team"] = None
+    elif case == "null_nationality":
+        frame.loc[0, "nationality"] = None
     elif case == "invalid_gender":
         frame.loc[0, "gender"] = "unknown"
     elif case == "blank_name":
@@ -199,3 +201,67 @@ def test_constant_attribute_row_has_valid_zero_style_vector(repository):
     repo = rebuild(repository, frame=frame, matrix=matrix)
     assert np.isfinite(repo._matrix).all()
     assert not repo._matrix[0].any()
+
+
+def test_missing_display_metadata_is_filled_without_changing_source_or_vectors(repository):
+    frame = repository.players
+    frame.loc[0, "team"] = None
+    frame.loc[1, "team"] = "  "
+    frame.loc[0, "photo_url"] = None
+    loaded = rebuild(repository, frame=frame)
+    assert loaded.get_player("demo-0000")["team"] == "Không rõ CLB"
+    assert loaded.get_player("demo-0001")["team"] == "Không rõ CLB"
+    assert loaded.get_player("demo-0000")["photo_url"] == ""
+    assert loaded.metadata_fills["team"] == 2
+    assert pd.isna(frame.loc[0, "team"])
+    assert frame.loc[1, "team"] == "  "
+    assert len(loaded) == len(repository)
+    np.testing.assert_array_equal(loaded._matrix, repository._matrix)
+    assert "Không rõ CLB" in loaded.filter_options()["team"]
+    counts = loaded.metadata_fills
+    counts["team"] = 999
+    assert loaded.metadata_fills["team"] == 2
+
+
+@pytest.mark.parametrize("parent", [-1, True, "0"])
+def test_parent_cluster_must_be_a_nonnegative_integer(repository, parent):
+    profiles = json.loads(json.dumps(repository._profiles))
+    profiles["0"]["parent_cluster"] = parent
+    with pytest.raises(DataContractError, match="parent_cluster"):
+        rebuild(repository, profiles=profiles)
+
+
+def test_parent_profile_metadata_is_preserved(repository):
+    profiles = json.loads(json.dumps(repository._profiles))
+    profiles["0"].update({"parent_cluster": 0, "top_positions": ["ST", "CF"]})
+    loaded = rebuild(repository, profiles=profiles)
+    assert loaded.cluster_profile(0)["parent_cluster"] == 0
+    assert loaded.cluster_profile(0)["top_positions"] == ["ST", "CF"]
+
+
+def test_manifest_checksums_prevent_mixing_artifact_versions(bundle):
+    paths = (
+        "data/players_clustered.parquet",
+        "data/style_matrix.npy",
+        "artifacts/cluster_profiles.json",
+    )
+    info_path = bundle / "bundle_info.json"
+    info = json.loads(info_path.read_text(encoding="utf-8"))
+    info["files_sha256"] = {
+        relative: hashlib.sha256((bundle / relative).read_bytes()).hexdigest() for relative in paths
+    }
+    info_path.write_text(json.dumps(info), encoding="utf-8")
+    assert len(PlayerRepository.load(bundle)) == 60
+    matrix = np.load(bundle / "data/style_matrix.npy", allow_pickle=False)
+    np.save(bundle / "data/style_matrix.npy", matrix[::-1], allow_pickle=False)
+    with pytest.raises(DataContractError, match="Checksum"):
+        PlayerRepository.load(bundle)
+
+
+def test_incomplete_manifest_is_rejected(bundle):
+    (bundle / "bundle_info.json").write_text(
+        json.dumps({"files_sha256": {"data/style_matrix.npy": "missing-other-files"}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(DataContractError, match="files_sha256"):
+        PlayerRepository.load(bundle)

@@ -1,0 +1,5 @@
+# Preserve the exact model bundle bytes so SHA-256 also matches on Windows clones.
+/data/players_clustered.parquet -text
+/data/style_matrix.npy -text
+/artifacts/cluster_profiles.json -text whitespace=cr-at-eol
+/bundle_info.json text eol=lf

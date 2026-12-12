@@ -13,7 +13,8 @@ thì giữ nguyên mục tiêu hiện tại.
 
 ## Tải về và chạy
 
-Nhóm model có thể clone repo và chạy giao diện demo ngay, không cần có model đã train:
+Repo đã kèm bundle thật từ Team Model: **14.412 cầu thủ nam, 29 feature, 12 cụm lối chơi**.
+Nhóm có thể clone và chạy trực tiếp bằng dữ liệu phân cụm đã bàn giao:
 
 ```powershell
 git clone https://github.com/iamtiennnn/Player-Scout-System.git
@@ -23,9 +24,11 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
 ```
 
-Mở <http://localhost:8501>. Nếu chưa có artifact, app dùng 180 hồ sơ giả lập và ghi rõ
-chế độ Demo. Có thể tải dữ liệu thật và tạo demo theo hướng dẫn bên dưới.
+Mở <http://localhost:8501>. App mặc định chọn **Dữ liệu mô hình** khi có bundle.
+Nếu đang mở phiên Demo cũ, tải lại trang hoặc chọn “Dữ liệu mô hình” ở thanh bên.
+Chế độ Demo vẫn có thể chọn riêng để kiểm tra UI bằng dữ liệu giả lập.
 Hợp đồng dữ liệu để ghép model nằm ở [docs/model_handover.md](docs/model_handover.md).
+Kết quả kiểm tra bundle hiện tại nằm ở [docs/model_integration.md](docs/model_integration.md).
 
 Trên macOS/Linux, thay `.\.venv\Scripts\python.exe` bằng `.venv/bin/python`.
 
@@ -76,6 +79,10 @@ Lệnh tạo demo mặc định ghi vào `.demo/` và từ chối ghi đè bundl
 
 ## Ghép với Team Model
 
+Ba file hiện tại đã được ghép đúng vị trí: `players_clustered.parquet` và `style_matrix.npy`
+trong `data/`, `cluster_profiles.json` trong `artifacts/`. Cả ba giữ nguyên byte từ bản bàn giao.
+`bundle_info.json` ghi SHA-256 để phát hiện file bị sửa hoặc trộn phiên bản khi nạp.
+
 Team Model bàn giao bundle theo cấu trúc:
 
 ```text
@@ -98,9 +105,17 @@ $env:SCOUT_ARTIFACT_ROOT = 'F:\duong-dan\model-output'
 Chọn **Dữ liệu mô hình** ở thanh bên nếu app đang ở Demo. Khi file artifact đổi,
 cache sẽ nạp lại và kiểm tra bundle; mỗi lần kéo filter không đọc lại file, không train lại.
 Hãy thay trọn bundle lúc dừng app để tránh trộn các file thuộc hai lần train khác nhau.
+Với một lần bàn giao mới gồm ba file rời, dùng lệnh import để kiểm tra trước khi cài và
+cập nhật checksum. Nếu đã có bundle ở thư mục đích, thêm `--overwrite`:
 
-**Điểm cần báo Team Model:** CSV hiện có **1.455 dòng thiếu `team`**. Điền chuỗi
-`Không rõ CLB` trước khi xuất Parquet để thỏa Data Contract; giữ nguyên các cầu thủ này.
+```powershell
+.\.venv\Scripts\python.exe -m system_app.import_bundle --players 'E:\players_clustered.parquet' --matrix 'E:\style_matrix.npy' --profiles 'E:\cluster_profiles.json' --root . --overwrite
+```
+
+Nếu có `style_config.json` của cùng lần train thì truyền thêm `--config <đường-dẫn>`.
+
+**Metadata thiếu:** bundle đang dùng có **1.346 dòng thiếu `team`**. System giữ nguyên
+artifact và hiển thị `Không rõ CLB` trong bộ nhớ; không loại cầu thủ hay đổi thứ tự hàng.
 Tuổi là tuổi ở thời điểm xuất CSV, system giữ nguyên giá trị này.
 
 ## Gọi backend độc lập với UI
@@ -150,6 +165,8 @@ nhiều giá trị cùng một điều kiện kết hợp OR. Điểm bằng nha
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m system_app.validate --root .
+.\.venv\Scripts\python.exe scripts/benchmark.py --root . --iterations 100 --output reports/model-benchmark.json
 .\.venv\Scripts\python.exe scripts/benchmark.py --root .demo --iterations 100
 ```
 
@@ -171,9 +188,12 @@ Không dùng số này để khẳng định toàn bộ UI phản hồi dưới 
 | `system_app/schema.py` | Thứ tự feature và các hằng số hợp đồng |
 | `system_app/demo.py` | Fixture/demo độc lập, không huấn luyện K-Means |
 | `system_app/validate.py` | Lệnh kiểm tra bundle bàn giao |
+| `system_app/import_bundle.py` | Kiểm tra, ghép bộ artifact mới và cập nhật manifest |
 | `docs/model_handover.md` | Quy chuẩn tích hợp gửi Team Model |
+| `docs/model_integration.md` | Kết quả ghép và các điểm cần xác nhận của bundle hiện tại |
 | `docs/system_notes.md` | Kiến trúc, luồng trạng thái và kịch bản demo |
 
 Nguồn dữ liệu: [Player-Scout-Cluster](https://github.com/ngnt496/Player-Scout-Cluster),
 commit [`8164aa7`](https://github.com/ngnt496/Player-Scout-Cluster/commit/8164aa7f2a1536d3435051cb2dca5921892bbe61).
-Các CSV, artifact, môi trường và báo cáo chạy thử được bỏ qua bởi Git.
+Repo theo dõi ba artifact của bundle hiện tại và `bundle_info.json`. CSV nguồn, artifact khác,
+môi trường `.venv`, demo và báo cáo chạy thử vẫn được bỏ qua bởi Git.

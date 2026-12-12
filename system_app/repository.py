@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import unicodedata
 from pathlib import Path
@@ -82,6 +83,14 @@ class PlayerRepository:
         frame = frame.sort_values("row_idx", kind="stable").reset_index(drop=True)
         if not np.array_equal(frame["row_idx"].to_numpy(), np.arange(len(frame))):
             raise DataContractError("row_idx phải duy nhất, liên tục từ 0 đến N - 1.")
+        self._metadata_fills = {}
+        for column, fallback in (("team", "Không rõ CLB"), ("photo_url", "")):
+            absent = frame[column].isna() | frame[column].map(
+                lambda value: isinstance(value, str) and not value.strip()
+            )
+            if absent.any():
+                self._metadata_fills[column] = int(absent.sum())
+                frame.loc[absent, column] = fallback
         for column in TEXT_COLUMNS:
             if (
                 frame[column].isna().any()
@@ -223,6 +232,25 @@ class PlayerRepository:
                 or len(set(attributes)) != len(attributes)
             ):
                 raise DataContractError(f"top_attributes của cụm {cluster_id} không hợp lệ.")
+            if "parent_cluster" in profile and (
+                type(profile["parent_cluster"]) is not int or profile["parent_cluster"] < 0
+            ):
+                raise DataContractError(f"parent_cluster của cụm {cluster_id} không hợp lệ.")
+
+    @staticmethod
+    def _verify_checksums(root: Path, info: dict) -> None:
+        checksums = info.get("files_sha256")
+        if checksums is None:
+            return
+        if not isinstance(checksums, dict) or set(checksums) != set(ARTIFACT_FILES[:3]):
+            raise DataContractError("files_sha256 phải khai báo đủ ba artifact bắt buộc.")
+        for relative in ARTIFACT_FILES[:3]:
+            with (root / relative).open("rb") as source:
+                actual = hashlib.file_digest(source, "sha256").hexdigest()
+            if checksums[relative] != actual:
+                raise DataContractError(
+                    f"Checksum không khớp: {relative}. Hãy chép lại cả bundle cùng phiên bản."
+                )
 
     @classmethod
     def load(cls, root: str | Path) -> PlayerRepository:
@@ -234,14 +262,15 @@ class PlayerRepository:
                 + "\n".join(missing)
                 + "\nChọn chế độ Demo để kiểm tra UI trong khi chờ model."
             )
+        info_file = root / "bundle_info.json"
+        info = read_json(info_file) if info_file.is_file() else {}
+        cls._verify_checksums(root, info)
         try:
             players = pd.read_parquet(root / ARTIFACT_FILES[0])
             matrix = np.load(root / ARTIFACT_FILES[1], allow_pickle=False)
         except (OSError, ValueError, TypeError, EOFError) as exc:
             raise DataContractError(f"Không đọc được artifact: {exc}") from exc
         config_file = root / "artifacts/style_config.json"
-        info_file = root / "bundle_info.json"
-        info = read_json(info_file) if info_file.is_file() else {}
         return cls(
             players,
             matrix,
@@ -260,6 +289,11 @@ class PlayerRepository:
     @property
     def cluster_count(self) -> int:
         return len(self._profiles)
+
+    @property
+    def metadata_fills(self) -> dict[str, int]:
+        """Missing display metadata handled in memory; source artifacts stay intact."""
+        return self._metadata_fills.copy()
 
     def row_for_id(self, player_id: str) -> int:
         if not isinstance(player_id, str):

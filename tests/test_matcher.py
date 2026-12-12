@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from system_app.matcher import PlayerFilters, PlayerMatcher
+from system_app.repository import PlayerRepository
 from system_app.schema import FEATURE_COLUMNS
 
 
@@ -139,3 +140,14 @@ def test_unknown_player_id_and_dataclass_filters(repository):
     with pytest.raises(ValueError):
         matcher.match(123)
     assert matcher.match("demo-0000", filters=PlayerFilters()) == matcher.match("demo-0000")
+
+
+def test_ranking_does_not_use_exported_cluster_distance(repository):
+    before = PlayerMatcher(repository).match("demo-0000")
+    frame = repository.players
+    frame["cluster_distance"] += 100
+    changed = PlayerRepository(frame, repository._matrix, repository._profiles)
+    after = PlayerMatcher(changed).match("demo-0000")
+    assert [(p["player_id"], p["similarity_score"]) for p in before["results"]] == [
+        (p["player_id"], p["similarity_score"]) for p in after["results"]
+    ]

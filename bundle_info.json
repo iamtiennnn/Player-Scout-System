@@ -1,0 +1,17 @@
+{
+  "contract_version": "1.0",
+  "kind": "model",
+  "source": "Team Model handover",
+  "players": 14412,
+  "features": 29,
+  "clusters": 12,
+  "genders": [
+    "Men's Football"
+  ],
+  "files_sha256": {
+    "data/players_clustered.parquet": "40a96093a9a1b9049eed123ed78055703d8e16e41c8cda6cf5c72ecb54ff3860",
+    "data/style_matrix.npy": "464613f6ae6ac31199aad9ce1ef2701b1b72b5deb2c61cb7cdb6562a93854e11",
+    "artifacts/cluster_profiles.json": "99967e028d8d0ce1ba4c258954bb5540f20b0e853c0e9f514853c7d25959a9bd"
+  },
+  "parent_clusters": 6
+}

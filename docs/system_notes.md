@@ -67,9 +67,10 @@ kết quả rỗng, đầu vào sai, tie-break, tính bất biến và truy vấ
 state và cache qua nhiều lần đổi filter. Benchmark đo matcher, không đo thời gian render UI.
 
 Không có bước đánh giá chất lượng phân cụm ở system. Silhouette, Elbow, chọn K, chất lượng
-nhãn và giải thích chuyên môn thuộc Team Model. Chưa nghiệm thu với artifact K-Means thật
-vì repo nguồn hiện chỉ có CSV và preprocessing. Cần chạy lại validator và benchmark trên
-bundle chính thức; thời gian phụ thuộc máy triển khai và số lượng dữ liệu.
+nhãn và giải thích chuyên môn thuộc Team Model. Bundle thật đã được tích hợp gồm
+14.412 cầu thủ nam, 29 feature và 12 cụm. Chi tiết kiểm tra và điểm cần xác nhận về
+`cluster_distance` nằm ở `docs/model_integration.md`. Thời gian chạy phụ thuộc máy triển khai
+và số lượng dữ liệu.
 
 Mục tiêu dưới 100 ms cho toàn bộ phản hồi hiển thị cần đo thêm trên trình duyệt và môi trường
 chạy thật. Streamlit dựng lại bảng/biểu đồ mỗi lần đổi filter, nên số đo matcher không đại diện
